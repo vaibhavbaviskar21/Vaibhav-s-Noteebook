@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import { Section, Folder, Post, SiteSettings } from "../types";
 import {
+  supabase,
+  isOwner,
   getSections,
   getFolders,
   getPosts,
@@ -14,8 +16,10 @@ import {
   deletePost,
   saveSiteSettings,
 } from "./supabase";
-import { checkAndPublish } from "./scheduler";
+import { publishDue } from "./scheduler";
 import { buildSearchIndex } from "./search";
+import { fetchMinimePosts } from "./minime";
+import { config } from "../config";
 
 interface AppContextProps {
   sections: Section[];
@@ -24,8 +28,8 @@ interface AppContextProps {
   settings: SiteSettings;
   isAdmin: boolean;
   isLoading: boolean;
-  login: (secret: string) => boolean;
-  logout: () => void;
+  login: (email: string, password: string) => Promise<string | null>; // error message, or null on success
+  logout: () => Promise<void>;
   refreshData: () => Promise<void>;
   
   // State mutations
@@ -36,7 +40,7 @@ interface AppContextProps {
   addOrUpdatePost: (post: Post) => Promise<void>;
   removePost: (id: string) => Promise<void>;
   updateSiteSettings: (settings: SiteSettings) => Promise<void>;
-  seedDatabase: () => Promise<void>;
+  seedDatabase: () => Promise<boolean>; // false if the site already has content
 }
 
 const AppContext = createContext<AppContextProps | undefined>(undefined);
@@ -49,22 +53,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const ADMIN_SECRET = (import.meta as any).env.VITE_ADMIN_SECRET || "admin123";
+  const [userId, setUserId] = useState<string | null | undefined>(undefined); // undefined = session not checked yet
+  const loadRef = useRef(0);
 
-  // Check login state on mount
+  // Follow the Supabase session (fires once on mount, then on sign-in/out)
   useEffect(() => {
-    const saved = localStorage.getItem("admin_session");
-    if (saved === ADMIN_SECRET) {
-      setIsAdmin(true);
-    }
-  }, [ADMIN_SECRET]);
+    localStorage.removeItem("admin_session"); // passcode left over from the old login
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUserId(session?.user.id ?? null));
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   // Initial load
   const loadAllData = async () => {
+    const load = ++loadRef.current;
     try {
       setIsLoading(true);
-      // Ensure seed runs if DB is empty
-      await seedDatabase();
+      const owner = userId ? await isOwner() : false;
 
       // Fetch
       const [secList, folList, pstList, siteConf] = await Promise.all([
@@ -74,43 +78,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         getSiteSettings(),
       ]);
 
-      // Filter and run publishing check
-      const didPublishAny = await checkAndPublish(pstList);
-      let latestPosts = pstList;
-      if (didPublishAny) {
-        latestPosts = await getPosts();
-      }
+      // Minime articles go into the configured section; it's only added as a virtual section if Supabase has none with that slug.
+      const minimeSec = config.minime.section;
+      const existingSec = (secList || []).find((s) => s.slug === minimeSec.slug);
+      const minimePosts = await fetchMinimePosts(existingSec?.id || minimeSec.id);
+      const allSections =
+        existingSec || minimePosts.length === 0
+          ? secList || []
+          : [...(secList || []), { ...minimeSec, order: Number.MAX_SAFE_INTEGER, virtual: true }];
 
-      setSections(secList || []);
+      const allPosts = [...publishDue(pstList || []), ...minimePosts];
+      if (load !== loadRef.current) return; // a newer load or a sign-out replaced this one
+      setIsAdmin(owner);
+      setSections(allSections);
       setFolders(folList || []);
-      setPosts(latestPosts || []);
+      setPosts(allPosts);
       setSettings(siteConf);
 
       // Create fuzzy index
-      buildSearchIndex(latestPosts || []);
+      buildSearchIndex(allPosts);
     } catch (err) {
       console.error("Critical error loading ecosystem details:", err);
     } finally {
-      setIsLoading(false);
+      if (load === loadRef.current) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    loadAllData();
-  }, []);
-
-  const login = (secret: string): boolean => {
-    if (secret === ADMIN_SECRET) {
-      localStorage.setItem("admin_session", secret);
-      setIsAdmin(true);
-      return true;
+    if (userId === undefined) return;
+    if (userId === null && loadRef.current > 0) {
+      // Signed out: drop private posts without a reload, so an open editor keeps its unsaved text
+      loadRef.current++;
+      setIsAdmin(false);
+      setIsLoading(false);
+      setPosts((prev) => {
+        const visible = prev.filter((p) => p.status === "published");
+        buildSearchIndex(visible);
+        return visible;
+      });
+      return;
     }
-    return false;
+    loadAllData();
+  }, [userId]);
+
+  const login = async (email: string, password: string): Promise<string | null> => {
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) return error.message;
+      if (await isOwner()) return null;
+      await supabase.auth.signOut({ scope: "local" });
+      return "This account does not own this site.";
+    } catch {
+      return "Could not reach the login service. Try again.";
+    }
   };
 
-  const logout = () => {
-    localStorage.removeItem("admin_session");
-    setIsAdmin(false);
+  const logout = async () => {
+    await supabase.auth.signOut({ scope: "local" });
   };
 
   const addOrUpdateSection = async (section: Section) => {
@@ -149,8 +173,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setFolders((prev) => prev.filter((f) => f.id !== id));
   };
 
-  const addOrUpdatePost = async (post: Post) => {
-    await savePost(post);
+  const addOrUpdatePost = async (saved: Post) => {
+    await savePost(saved);
+    const [post] = publishDue([saved]);
     setPosts((prev) => {
       const idx = prev.findIndex((p) => p.id === post.id);
       let updatedList = [...prev];
@@ -178,9 +203,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSettings(nextSettings);
   };
 
-  const forceSeedDatabase = async () => {
-    await seedDatabase(true); // force re-seed
-    await loadAllData();
+  const seedAndReload = async () => {
+    const seeded = await seedDatabase();
+    if (seeded) await loadAllData();
+    return seeded;
   };
 
   return (
@@ -202,7 +228,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addOrUpdatePost,
         removePost,
         updateSiteSettings,
-        seedDatabase: forceSeedDatabase,
+        seedDatabase: seedAndReload,
       }}
     >
       {children}

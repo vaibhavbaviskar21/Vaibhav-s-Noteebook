@@ -8,6 +8,7 @@ export interface Section {
   slug: string; // URL slug, e.g., 'projects', 'ctf-writeups'
   icon: string; // Emoji character, e.g., '📂', '🧪'
   order: number;
+  virtual?: boolean; // exists only in the app (Minime feed), not in Supabase: can't be moved, deleted or written into
 }
 
 export interface Folder {
@@ -34,6 +35,7 @@ export interface Post {
   links: string[]; // Array of Post IDs (for connection graph view)
   createdAt: any;
   updatedAt: any;
+  source?: "minime"; // set for read-only articles pulled from the Minime API (not stored in Supabase)
 }
 
 export interface SiteSettings {

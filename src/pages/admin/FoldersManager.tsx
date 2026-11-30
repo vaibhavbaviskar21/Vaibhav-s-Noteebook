@@ -6,7 +6,7 @@ import { Section, Folder as FolderType } from "../../types";
 
 export const FoldersManager: React.FC = () => {
   const {
-    sections,
+    sections: allSections,
     folders,
     posts,
     addOrUpdateSection,
@@ -16,6 +16,8 @@ export const FoldersManager: React.FC = () => {
     isAdmin,
     isLoading,
   } = useApp();
+
+  const sections = useMemo(() => allSections.filter((s) => !s.virtual), [allSections]);
 
   const [activeSectionId, setActiveSectionId] = useState<string>("all");
 
@@ -75,11 +77,6 @@ export const FoldersManager: React.FC = () => {
 
     const currentSec = { ...sections[index], order: sections[nextIndex].order };
     const siblingSec = { ...sections[nextIndex], order: sections[index].order };
-
-    // Swap positions
-    const temp = currentSec.order;
-    currentSec.order = siblingSec.order;
-    siblingSec.order = temp;
 
     await addOrUpdateSection(currentSec);
     await addOrUpdateSection(siblingSec);

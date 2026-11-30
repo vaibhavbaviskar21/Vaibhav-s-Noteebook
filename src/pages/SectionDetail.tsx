@@ -21,6 +21,8 @@ export const SectionDetail: React.FC = () => {
     return sections.find((s) => s.slug === sectionSlug);
   }, [sections, sectionSlug]);
 
+  const canEdit = isAdmin && !section?.virtual;
+
   // Set SEO headers
   React.useEffect(() => {
     if (section) {
@@ -164,7 +166,7 @@ export const SectionDetail: React.FC = () => {
             posts={sectionPosts}
             selectedFolderId={selectedFolderId}
             onSelectFolder={setSelectedFolderId}
-            isAdmin={isAdmin}
+            isAdmin={canEdit}
             onCreateFolder={handleCreateFolder}
             onCreatePost={handleCreateNoteShortcut}
             onDeleteFolder={handleDeleteFolder}
@@ -195,7 +197,7 @@ export const SectionDetail: React.FC = () => {
                     setSelectedFolderId(id);
                     setIsMobileMenuOpen(false); // Auto-hide menu on click
                   }}
-                  isAdmin={isAdmin}
+                  isAdmin={canEdit}
                   onCreateFolder={handleCreateFolder}
                   onCreatePost={handleCreateNoteShortcut}
                   onDeleteFolder={handleDeleteFolder}
@@ -214,7 +216,7 @@ export const SectionDetail: React.FC = () => {
               <span className="opacity-40">({filteredPosts.length})</span>
             </div>
 
-            {isAdmin && (
+            {canEdit && (
               <Link
                 to={`/admin/editor/new?sectionId=${section.id}&folderId=${selectedFolderId || ""}`}
                 className="text-xs text-indigo-500 font-bold hover:underline"

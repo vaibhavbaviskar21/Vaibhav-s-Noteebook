@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, FileText, CheckCircle, Clock, EyeOff, LayoutGrid, Settings, ArrowRight, Kanban, Ban, Key } from "lucide-react";
+import { Plus, FileText, CheckCircle, Clock, EyeOff, LayoutGrid, Settings, ArrowRight, Kanban, Ban } from "lucide-react";
 import { useApp } from "../../lib/AppContext";
 import { formatDate } from "../../lib/seo";
 import { getCountdownString } from "../../lib/scheduler";
@@ -32,7 +32,7 @@ export const Dashboard: React.FC = () => {
         </div>
         <h2 className="text-xl font-bold text-zinc-900 dark:text-white">Admin Clearance Required</h2>
         <p className="text-zinc-500 text-xs leading-relaxed max-w-xs mx-auto font-serif">
-          Access to this dashboard is private. Please click the <Key className="h-3 w-3 inline text-indigo-400 mx-0.5" /> key in the navigation header and submit your admin secret passcode to continue.
+          Access to this dashboard is private. Sign in using the small dot after "All rights reserved" in the footer.
         </p>
         <Link
           to="/"

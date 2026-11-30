@@ -10,34 +10,25 @@ if (!supabaseUrl || !supabaseKey) {
 
 export const supabase = createClient(supabaseUrl || "", supabaseKey || "");
 
+// The database decides who the owner is (supabase/owner-only.sql); the UI only asks.
+export async function isOwner(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("is_owner");
+  if (error) console.error("Owner check failed (has supabase/owner-only.sql been run?):", error);
+  return data === true;
+}
+
 function handleSupabaseError(error: any, operation: string, table: string): never {
   const msg = `Supabase Error during ${operation} on ${table}: ${error?.message || JSON.stringify(error)}`;
   console.error(msg, error);
   throw new Error(msg);
 }
 
-// Helper to check if database is empty, and seed beautiful initial content
-export async function seedDatabase(force = false) {
+// Adds sample content to an empty site. Never deletes: returns false, changing nothing, if any section exists.
+export async function seedDatabase(): Promise<boolean> {
   try {
-    if (!force) {
-      const { data: sectionsSnap, error: secErr } = await supabase.from("sections").select("id").limit(1);
-      if (secErr) throw secErr;
-      if (sectionsSnap && sectionsSnap.length > 0) {
-        console.log("Database already seeded.");
-        return;
-      }
-    }
-
-    console.log("Empty database detected. Seeding initial data for Vaibhav's Brain...");
-
-    if (force) {
-      // Delete existing records (cascade foreign keys will clean up related folders & posts)
-      const { error: delSecErr } = await supabase.from("sections").delete().neq("id", "");
-      if (delSecErr) throw delSecErr;
-      
-      const { error: delSetErr } = await supabase.from("settings").delete().eq("id", "site");
-      if (delSetErr) throw delSetErr;
-    }
+    const { data: sectionsSnap, error: secErr } = await supabase.from("sections").select("id").limit(1);
+    if (secErr) throw secErr;
+    if (sectionsSnap.length > 0) return false;
 
     // 1. Initial Sections
     const initialSections: Section[] = [
@@ -155,12 +146,13 @@ export async function seedDatabase(force = false) {
       linkedin: "https://linkedin.com/in/vaibhav",
     };
     
-    const { error: insSettErr } = await supabase.from("settings").insert(defaultSettings);
+    // Keep settings that already exist
+    const { error: insSettErr } = await supabase.from("settings").upsert(defaultSettings, { ignoreDuplicates: true });
     if (insSettErr) throw insSettErr;
 
-    console.log("Database seeding finished completely!");
+    return true;
   } catch (error) {
-    console.error("Error seeding core database:", error);
+    handleSupabaseError(error, "SEED", "database");
   }
 }
 

@@ -1,14 +1,10 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { Search, Network, Moon, Sun, Key, LogOut, CheckCircle } from "lucide-react";
+import { Search, Network, Moon, Sun, LogOut, CheckCircle } from "lucide-react";
 import { useApp } from "../../lib/AppContext";
 
 export const Navbar: React.FC = () => {
-  const { settings, isAdmin, login, logout } = useApp();
-  const [showLoginModal, setShowLoginModal] = useState(false);
-  const [passcode, setPasscode] = useState("");
-  const [loginError, setLoginError] = useState(false);
-  
+  const { settings, isAdmin, logout } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -29,30 +25,17 @@ export const Navbar: React.FC = () => {
     }
   }, [isDark]);
 
-  const handleAdminAuth = (e: React.FormEvent) => {
-    e.preventDefault();
-    const success = login(passcode);
-    if (success) {
-      setLoginError(false);
-      setPasscode("");
-      setShowLoginModal(false);
-      navigate("/admin");
-    } else {
-      setLoginError(true);
-    }
-  };
-
   return (
     <>
       <header className="sticky top-0 z-40 w-full border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Brand/Title */}
-          <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-indigo-500 rounded-lg flex items-center justify-center text-white font-bold text-xs select-none shadow-sm">
+          <div className="flex items-center gap-6 min-w-0">
+            <Link to="/" className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <div className="w-8 h-8 shrink-0 bg-indigo-500 rounded-lg flex items-center justify-center text-white font-bold text-xs select-none shadow-sm">
                 VB
               </div>
-              <span className="text-xl font-semibold font-sans tracking-tight text-zinc-800 dark:text-white">
+              <span className="truncate text-lg sm:text-xl font-semibold font-sans tracking-tight text-zinc-800 dark:text-white">
                 {settings.title || "Vaibhav's Brain"}
               </span>
             </Link>
@@ -64,7 +47,7 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Right Header Navigation Panel */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1 sm:gap-4 shrink-0">
             {/* Search */}
             <Link
               to="/search"
@@ -107,8 +90,8 @@ export const Navbar: React.FC = () => {
                   Admin Active
                 </Link>
                 <button
-                  onClick={() => {
-                    logout();
+                  onClick={async () => {
+                    await logout();
                     navigate("/");
                   }}
                   aria-label="Sign out of Admin Dashboard"
@@ -121,59 +104,6 @@ export const Navbar: React.FC = () => {
           </div>
         </div>
       </header>
-
-      {/* Admin Secret Passcode Trigger Modal */}
-      {showLoginModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="w-full max-w-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2.5 rounded-lg bg-indigo-500 text-white">
-                <Key className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-zinc-900 dark:text-white">Unlock Admin Workspace</h3>
-                <p className="text-xs text-zinc-400 dark:text-zinc-500">Enter secret passcode key to gain write access</p>
-              </div>
-            </div>
-
-            <form onSubmit={handleAdminAuth} className="space-y-4">
-              <div>
-                <input
-                  type="password"
-                  placeholder="Passcode Key"
-                  value={passcode}
-                  onChange={(e) => setPasscode(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:border-indigo-500 focus:outline-none dark:focus:border-indigo-500"
-                  autoFocus
-                />
-                {loginError && (
-                  <p className="text-xs text-red-500 mt-1.5">Passcode key is invalid. Try again.</p>
-                )}
-              </div>
-
-              <div className="flex items-center justify-end gap-2 text-sm pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowLoginModal(false);
-                    setPasscode("");
-                    setLoginError(false);
-                  }}
-                  className="px-4 py-1.5 rounded-lg border border-zinc-100 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 text-zinc-600 dark:text-zinc-400 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-indigo-500 text-white font-medium hover:bg-indigo-600 transition"
-                >
-                  Authorize
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </>
   );
 };

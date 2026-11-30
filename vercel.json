@@ -1,6 +1,14 @@
 {
     "rewrites": [
         {
+            "source": "/minime-api/posts",
+            "destination": "https://minime.vaibhavbaviskar.me/api/public/posts"
+        },
+        {
+            "source": "/minime-api/posts/:slug",
+            "destination": "https://minime.vaibhavbaviskar.me/api/public/posts/:slug"
+        },
+        {
             "source": "/(.*)",
             "destination": "/index.html"
         }

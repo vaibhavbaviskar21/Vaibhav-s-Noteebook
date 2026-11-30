@@ -41,7 +41,7 @@ export const Home: React.FC = () => {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-in font-sans select-none">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 space-y-6 animate-fade-in font-sans">
       {/* Welcome Header + Socials */}
       <div className="text-center max-w-2xl mx-auto space-y-4 py-4">
         <h1 className="text-4xl sm:text-5xl font-extrabold font-sans tracking-tight text-zinc-900 dark:text-white">
@@ -117,7 +117,7 @@ export const Home: React.FC = () => {
             to="/search"
             className="text-xs text-indigo-500 hover:underline font-semibold font-mono flex items-center gap-1"
           >
-            <span>Fuzzy query notes</span>
+            <span>Search notes</span>
             <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
@@ -144,7 +144,7 @@ export const Home: React.FC = () => {
       <div className="space-y-4">
         <h2 className="text-xs font-mono font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest border-b border-zinc-100 dark:border-zinc-800 pb-2 flex items-center gap-2">
           <BookOpen className="h-4 w-4 text-indigo-500" />
-          <span>Ecosystem Branches</span>
+          <span>Sections</span>
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -167,7 +167,7 @@ export const Home: React.FC = () => {
                 </div>
                 
                 <div className="flex items-center gap-1.5 text-xs text-indigo-500 font-mono font-bold mt-4 justify-end group-hover:underline">
-                  <span>Explore branch</span>
+                  <span>Open</span>
                   <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </div>
               </Link>

@@ -5,7 +5,7 @@ import { useApp } from "../../lib/AppContext";
 import { SiteSettings } from "../../types";
 
 export const SettingsManager: React.FC = () => {
-  const { settings, updateSiteSettings, seedDatabase, isAdmin, isLoading } = useApp();
+  const { sections, settings, updateSiteSettings, seedDatabase, isAdmin, isLoading } = useApp();
 
   const [title, setTitle] = useState("");
   const [tagline, setTagline] = useState("");
@@ -68,11 +68,11 @@ export const SettingsManager: React.FC = () => {
   };
 
   const handleSeedData = async () => {
-    if (!confirm("Are you sure you want to seed default template notebooks? This will load example topics inside all section folders so you can inspect layouts easily during previews.")) return;
+    if (!confirm("Add sample sections, folders and posts? This only works on an empty site and never deletes anything.")) return;
     setIsSeeding(true);
     try {
-      await seedDatabase();
-      alert("Vaibhav's Brain loaded with default notebooks successfully!");
+      const seeded = await seedDatabase();
+      alert(seeded ? "Sample content added." : "Your site already has sections, so nothing was changed.");
     } catch (err) {
       alert("Seeding process failed.");
     } finally {
@@ -209,13 +209,13 @@ export const SettingsManager: React.FC = () => {
             </h3>
 
             <p className="text-[11px] text-zinc-400 dark:text-zinc-500 leading-relaxed font-sans">
-              Is your workspace empty? Instantly populate Vaibhav's Brain with structured folders, DSA trees, CTF code, and related links. This builds the connections needed to test the graph view right away.
+              Adds sample sections, folders and posts. Only available while the site has no sections; it never deletes anything.
             </p>
 
             <button
               type="button"
               onClick={handleSeedData}
-              disabled={isSeeding}
+              disabled={isSeeding || sections.some((s) => !s.virtual)}
               className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[#10b981] text-[#10b981] hover:bg-[#10b981]/5 hover:border-[#10b981] font-bold text-xs shadow-sm transition-all cursor-pointer bg-transparent disabled:opacity-50"
             >
               {isSeeding ? <RotateCw className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
@@ -231,7 +231,6 @@ export const SettingsManager: React.FC = () => {
             </h4>
             <ul className="space-y-2 font-serif italic list-disc pl-4 text-[11px] leading-relaxed">
               <li>Changes to title, tagline, and tagline bios are immediate.</li>
-              <li>Always seed template databases when booting this workspace for the first time.</li>
               <li>Site SEO maps read values entered here for OpenGraph cards.</li>
             </ul>
           </div>

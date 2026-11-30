@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import MDEditor from "@uiw/react-md-editor";
 import { ArrowLeft, Save, Eye, CheckCircle, RotateCw, Image, HelpCircle, Link as LinkIcon } from "lucide-react";
@@ -8,7 +8,7 @@ import { ImageUploader } from "../../components/editor/ImageUploader";
 import { SEOPreview } from "../../components/editor/SEOPreview";
 import { SchedulePanel } from "../../components/editor/SchedulePanel";
 import { getPost, supabase } from "../../lib/supabase";
-import { slugify } from "../../lib/seo";
+import { slugify, getReadingTime } from "../../lib/seo";
 
 export const PostEditor: React.FC = () => {
   const { postId } = useParams<{ postId: string }>();
@@ -17,13 +17,14 @@ export const PostEditor: React.FC = () => {
 
   const {
     posts,
-    sections,
+    sections: allSections,
     folders,
     addOrUpdatePost,
     isAdmin,
     isLoading: contextLoading,
   } = useApp();
 
+  const sections = useMemo(() => allSections.filter((s) => !s.virtual), [allSections]);
   const isNew = !postId;
 
   // Active post state
@@ -114,8 +115,24 @@ export const PostEditor: React.FC = () => {
     }
   }, [postId, isNew, sections, contextLoading, searchParams, navigate]);
 
-  // Save changes helper
-  const handleSave = async (silent = false) => {
+  // Snapshot of the fields as last loaded/saved, to know if there are unsaved changes
+  const savedRef = useRef("");
+  const isDirty = () => JSON.stringify(fieldsRef.current) !== savedRef.current;
+  useEffect(() => {
+    if (!isLoading) savedRef.current = JSON.stringify(fieldsRef.current);
+  }, [isLoading]);
+
+  // Warn before closing the tab with unsaved changes
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (savedRef.current && isDirty()) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+
+  // Save changes helper. stay = save in place (Ctrl+S) instead of going back to the dashboard.
+  const handleSave = async (silent = false, stay = false) => {
     if (!post) return;
 
     // Validation
@@ -157,15 +174,18 @@ export const PostEditor: React.FC = () => {
 
     try {
       await addOrUpdatePost(targetPost);
-      if (!silent) {
+      savedRef.current = JSON.stringify(currentFields);
+      setPost(targetPost); // keeps publishedAt stable on later saves
+      if (!silent && !stay) {
         setIsSaving(false);
         navigate("/admin");
       } else {
-        const timeStr = new Date().toLocaleTimeString();
-        setAutoSaveTick(`Saved draft at ${timeStr}`);
+        setIsSaving(false);
+        setAutoSaveTick(`Saved at ${new Date().toLocaleTimeString()}`);
       }
     } catch (e) {
       console.error(e);
+      setAutoSaveTick("Not saved! Copy your text, then check you are signed in.");
       if (!silent) {
         setIsSaving(false);
         alert("Failed to write draft to storage.");
@@ -178,7 +198,7 @@ export const PostEditor: React.FC = () => {
     if (!post || isNew) return;
 
     const interval = setInterval(() => {
-      handleSave(true);
+      if (isDirty()) handleSave(true);
     }, 30000);
 
     return () => {
@@ -189,9 +209,9 @@ export const PostEditor: React.FC = () => {
   // Listen to Cmd+S hotkey
   useEffect(() => {
     const triggerHotkeys = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        handleSave(false);
+        handleSave(false, true);
       }
     };
     window.addEventListener("keydown", triggerHotkeys);
@@ -415,7 +435,9 @@ export const PostEditor: React.FC = () => {
           <div className="space-y-1">
             <div className="flex items-center justify-between pb-1 select-none">
               <label className="text-xs font-bold text-zinc-500 dark:text-zinc-455">Markdown Prose editor</label>
-              <span className="text-[10px] font-mono text-zinc-450 dark:text-zinc-500">Cmd+S: Save Draft • Cmd+Shift+P: Preview</span>
+              <span className="text-[10px] font-mono text-zinc-450 dark:text-zinc-500">
+                {content.trim() ? content.trim().split(/\s+/).length : 0} words • {getReadingTime(content)} • Ctrl/Cmd+S saves
+              </span>
             </div>
 
             <div
@@ -500,7 +522,7 @@ export const PostEditor: React.FC = () => {
               ) : (
                 candidatePosts.map((cp) => {
                   const checked = linkedIds.includes(cp.id);
-                  const candidateSec = sections.find((s) => s.id === cp.sectionId);
+                  const candidateSec = allSections.find((s) => s.id === cp.sectionId);
                   return (
                     <label key={cp.id} className="flex items-start gap-2 text-xs text-zinc-600 dark:text-zinc-450 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer select-none">
                       <input

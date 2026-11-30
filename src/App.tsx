@@ -3,6 +3,7 @@ import { HashRouter as Router, Routes, Route } from "react-router-dom";
 import { AppProvider } from "./lib/AppContext";
 import { Navbar } from "./components/layout/Navbar";
 import { Footer } from "./components/layout/Footer";
+import { Particles } from "./components/layout/Particles";
 
 // Page Views
 import { Home } from "./pages/Home";
@@ -22,9 +23,11 @@ export default function App() {
     <AppProvider>
       <Router>
         <div className="flex flex-col min-h-screen bg-zinc-50 dark:bg-zinc-950 transition-colors duration-200">
+          <Particles />
           <Navbar />
-          
-          <main className="flex-grow">
+
+          {/* relative: paints content above the fixed particle canvas */}
+          <main className="relative flex-grow min-w-0">
             <Routes>
               {/* Public Views */}
               <Route path="/" element={<Home />} />

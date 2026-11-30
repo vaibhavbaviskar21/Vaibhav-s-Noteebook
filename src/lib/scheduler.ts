@@ -1,37 +1,15 @@
 import { Post } from "../types";
-import { savePost } from "./supabase";
 
 /**
- * Checks for all scheduled posts that are due to be published.
- * If scheduledAt is in the past, changes status to 'published',
- * sets publishedAt to now, and updates Firestore.
+ * Shows scheduled posts as published once their time has passed.
+ * Nothing is written: visitors can't write to the database, and the read policy already hides posts that aren't due.
  */
-export async function checkAndPublish(posts: Post[]): Promise<boolean> {
-  let updatedAny = false;
-  const nowStr = new Date();
-
-  for (const post of posts) {
-    if (post.status === "scheduled" && post.scheduledAt) {
-      const scheduledDate = new Date(post.scheduledAt);
-      if (scheduledDate <= nowStr) {
-        try {
-          const updated: Post = {
-            ...post,
-            status: "published",
-            publishedAt: new Date(),
-            updatedAt: new Date(),
-          };
-          await savePost(updated);
-          updatedAny = true;
-          console.log(`Auto-Published post successfully: ${post.title}`);
-        } catch (err) {
-          console.error(`Failed to auto-publish post ${post.id}:`, err);
-        }
-      }
-    }
-  }
-
-  return updatedAny;
+export function publishDue(posts: Post[], now = new Date()): Post[] {
+  return posts.map((p) =>
+    p.status === "scheduled" && p.scheduledAt && new Date(p.scheduledAt) <= now
+      ? { ...p, status: "published", publishedAt: p.scheduledAt }
+      : p
+  );
 }
 
 /**

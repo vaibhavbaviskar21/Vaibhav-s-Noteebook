@@ -22,7 +22,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, sections }) => {
             src={post.coverImage}
             alt={post.title}
             referrerPolicy="no-referrer"
-            className="w-full h-full object-fit-cover hover:scale-105 transition-all duration-300"
+            className="w-full h-full object-cover hover:scale-105 transition-all duration-300"
             loading="lazy"
           />
         </Link>
